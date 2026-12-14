@@ -20,8 +20,11 @@ android {
         applicationId = "com.cl0udly.clipflutuante"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 1
+        versionName = "1.0.0"
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     signingConfigs {
@@ -37,7 +40,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -57,6 +61,17 @@ android {
         jvmTarget = "17"
     }
 
+
+    if (project == rootProject) {
+        sourceSets {
+            getByName("main") {
+                manifest.srcFile("app/src/main/AndroidManifest.xml")
+                java.srcDirs("app/src/main/java")
+                res.srcDirs("app/src/main/res")
+            }
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -72,7 +87,7 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.savedstate:savedstate-ktx:1.2.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 }

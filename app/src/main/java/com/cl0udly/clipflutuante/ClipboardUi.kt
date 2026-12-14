@@ -26,16 +26,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Opacity
-import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -64,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -137,6 +131,7 @@ fun FloatingClipboardContent(
     items: List<ClipItem>,
     opacity: Float,
     themeId: Int,
+    isMinimized: Boolean,
     onOpacityChange: (Float) -> Unit,
     onThemeChange: (Int) -> Unit,
     onDragWindow: (Float, Float) -> Unit,
@@ -149,12 +144,44 @@ fun FloatingClipboardContent(
     onDeleteItem: (String) -> Unit,
     onClearUnpinned: () -> Unit,
     onSetFocusable: (Boolean) -> Unit,
+    onToggleMinimize: () -> Unit,
     onClose: () -> Unit
 ) {
     val palette = ClipThemes.firstOrNull { it.id == themeId } ?: ClipThemes.first()
+
+    if (isMinimized) {
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    detectDragGestures { change, dragAmount ->
+                        change.consume()
+                        onDragWindow(dragAmount.x, dragAmount.y)
+                    }
+                }
+                .clickable { onToggleMinimize() }
+                .border(
+                    width = 1.5.dp,
+                    color = palette.accent,
+                    shape = CircleShape
+                ),
+            shape = CircleShape,
+            color = palette.background.copy(alpha = opacity.coerceAtLeast(0.8f))
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_tile_clip),
+                    contentDescription = "Restaurar ClipFlutuante",
+                    tint = palette.accent,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+        return
+    }
+
     var activeScreen by remember { mutableStateOf(ActiveScreen.LIST) }
     var showMenu by remember { mutableStateOf(false) }
-    var showOpacityBar by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<ClipItem?>(null) }
     var copiedToastText by remember { mutableStateOf<String?>(null) }
 
@@ -183,19 +210,12 @@ fun FloatingClipboardContent(
         Box(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxSize()) {
                 TopHeaderBar(
+                    opacity = opacity,
                     palette = palette,
                     showMenu = showMenu,
                     onToggleMenu = { showMenu = !showMenu },
                     onDismissMenu = { showMenu = false },
-                    onToggleOpacityBar = { showOpacityBar = !showOpacityBar },
-                    onCaptureCurrent = {
-                        onCaptureCurrent()
-                        copiedToastText = "Capturado"
-                    },
-                    onOpenAdd = {
-                        editingItem = null
-                        activeScreen = ActiveScreen.EDITOR
-                    },
+                    onOpacityChange = onOpacityChange,
                     onSelectColors = {
                         showMenu = false
                         activeScreen = ActiveScreen.COLORS
@@ -205,16 +225,9 @@ fun FloatingClipboardContent(
                         activeScreen = ActiveScreen.ABOUT
                     },
                     onDragWindow = onDragWindow,
+                    onToggleMinimize = onToggleMinimize,
                     onClose = onClose
                 )
-
-                if (showOpacityBar) {
-                    OpacityBar(
-                        opacity = opacity,
-                        palette = palette,
-                        onOpacityChange = onOpacityChange
-                    )
-                }
 
                 HorizontalDivider(color = palette.textSecondary.copy(alpha = 0.18f))
 
@@ -223,6 +236,14 @@ fun FloatingClipboardContent(
                         ClipListView(
                             items = items,
                             palette = palette,
+                            onCaptureCurrent = {
+                                onCaptureCurrent()
+                                copiedToastText = "Capturado"
+                            },
+                            onOpenAdd = {
+                                editingItem = null
+                                activeScreen = ActiveScreen.EDITOR
+                            },
                             onCopyItem = { item ->
                                 onCopyItem(item)
                                 copiedToastText = "Copiado"
@@ -311,7 +332,7 @@ fun FloatingClipboardContent(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Filled.DragHandle,
+                    painter = painterResource(id = R.drawable.ic_clip_resize),
                     contentDescription = "Redimensionar",
                     tint = palette.textSecondary.copy(alpha = 0.7f),
                     modifier = Modifier.size(16.dp)
@@ -323,16 +344,16 @@ fun FloatingClipboardContent(
 
 @Composable
 private fun TopHeaderBar(
+    opacity: Float,
     palette: ClipThemePalette,
     showMenu: Boolean,
     onToggleMenu: () -> Unit,
     onDismissMenu: () -> Unit,
-    onToggleOpacityBar: () -> Unit,
-    onCaptureCurrent: () -> Unit,
-    onOpenAdd: () -> Unit,
+    onOpacityChange: (Float) -> Unit,
     onSelectColors: () -> Unit,
     onSelectAbout: () -> Unit,
     onDragWindow: (Float, Float) -> Unit,
+    onToggleMinimize: () -> Unit,
     onClose: () -> Unit
 ) {
     Row(
@@ -344,53 +365,16 @@ private fun TopHeaderBar(
                     onDragWindow(dragAmount.x, dragAmount.y)
                 }
             }
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = 6.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = "ClipFlutuante",
-            color = palette.textPrimary,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-
-        IconButton(onClick = onCaptureCurrent, modifier = Modifier.size(30.dp)) {
-            Icon(
-                imageVector = Icons.Filled.ContentPaste,
-                contentDescription = "Capturar area de transferencia",
-                tint = palette.accent,
-                modifier = Modifier.size(17.dp)
-            )
-        }
-
-        IconButton(onClick = onOpenAdd, modifier = Modifier.size(30.dp)) {
-            Icon(
-                imageVector = Icons.Filled.Add,
-                contentDescription = "Adicionar item",
-                tint = palette.textPrimary,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-
-        IconButton(onClick = onToggleOpacityBar, modifier = Modifier.size(30.dp)) {
-            Icon(
-                imageVector = Icons.Filled.Opacity,
-                contentDescription = "Opacidade",
-                tint = palette.textPrimary,
-                modifier = Modifier.size(17.dp)
-            )
-        }
-
         Box {
             IconButton(onClick = onToggleMenu, modifier = Modifier.size(30.dp)) {
                 Icon(
                     imageVector = Icons.Filled.MoreVert,
                     contentDescription = "Menu",
                     tint = palette.textPrimary,
-                    modifier = Modifier.size(17.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
             DropdownMenu(
@@ -408,11 +392,34 @@ private fun TopHeaderBar(
             }
         }
 
+        Slider(
+            value = opacity,
+            onValueChange = onOpacityChange,
+            valueRange = 0.35f..1.0f,
+            colors = SliderDefaults.colors(
+                thumbColor = palette.accent,
+                activeTrackColor = palette.accent,
+                inactiveTrackColor = palette.textSecondary.copy(alpha = 0.3f)
+            ),
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp)
+        )
+
+        IconButton(onClick = onToggleMinimize, modifier = Modifier.size(30.dp)) {
+            Box(
+                modifier = Modifier
+                    .width(12.dp)
+                    .height(2.dp)
+                    .background(palette.textPrimary)
+            )
+        }
+
         IconButton(onClick = onClose, modifier = Modifier.size(30.dp)) {
             Icon(
                 imageVector = Icons.Filled.Close,
                 contentDescription = "Fechar",
-                tint = Color(0xFFFF6B6B),
+                tint = Color(0xFFFF4D4D),
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -420,40 +427,11 @@ private fun TopHeaderBar(
 }
 
 @Composable
-private fun OpacityBar(
-    opacity: Float,
-    palette: ClipThemePalette,
-    onOpacityChange: (Float) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "${(opacity * 100).toInt()}%",
-            color = palette.textSecondary,
-            fontSize = 11.sp,
-            modifier = Modifier.width(36.dp)
-        )
-        Slider(
-            value = opacity,
-            onValueChange = onOpacityChange,
-            valueRange = 0.35f..1.0f,
-            colors = SliderDefaults.colors(
-                thumbColor = palette.accent,
-                activeTrackColor = palette.accent
-            ),
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-@Composable
 private fun ClipListView(
     items: List<ClipItem>,
     palette: ClipThemePalette,
+    onCaptureCurrent: () -> Unit,
+    onOpenAdd: () -> Unit,
     onCopyItem: (ClipItem) -> Unit,
     onTogglePin: (String) -> Unit,
     onStartEdit: (ClipItem) -> Unit,
@@ -462,6 +440,64 @@ private fun ClipListView(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(palette.surface)
+                    .clickable { onCaptureCurrent() }
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_clip_paste),
+                    contentDescription = "Capturar",
+                    tint = palette.accent,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = "Capturar",
+                    color = palette.textPrimary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(palette.surface)
+                    .clickable { onOpenAdd() }
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = "Novo item",
+                    tint = palette.accent,
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "Novo",
+                    color = palette.textPrimary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+
         if (items.isEmpty()) {
             Box(
                 modifier = Modifier
@@ -471,7 +507,7 @@ private fun ClipListView(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "Nenhum item salvo.\nCopie um texto ou toque em + para adicionar.",
+                    text = "Nenhum item salvo.\\nCopie um texto ou toque em Novo.",
                     color = palette.textSecondary,
                     fontSize = 12.sp
                 )
@@ -479,7 +515,7 @@ private fun ClipListView(
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(8.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 items(items, key = { it.id }) { item ->
@@ -517,15 +553,15 @@ private fun ClipListView(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.DeleteSweep,
+                        painter = painterResource(id = R.drawable.ic_clip_clear_all),
                         contentDescription = "Limpar nao fixados",
-                        tint = Color(0xFFFF6B6B),
+                        tint = Color(0xFFFF4D4D),
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "Limpar nao fixados",
-                        color = Color(0xFFFF6B6B),
+                        color = Color(0xFFFF4D4D),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -568,7 +604,7 @@ private fun ClipItemCard(
         ) {
             IconButton(onClick = onCopy, modifier = Modifier.size(26.dp)) {
                 Icon(
-                    imageVector = Icons.Filled.ContentCopy,
+                    painter = painterResource(id = R.drawable.ic_clip_copy),
                     contentDescription = "Copiar",
                     tint = palette.textSecondary,
                     modifier = Modifier.size(15.dp)
@@ -576,7 +612,9 @@ private fun ClipItemCard(
             }
             IconButton(onClick = onTogglePin, modifier = Modifier.size(26.dp)) {
                 Icon(
-                    imageVector = if (item.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                    painter = painterResource(
+                        id = if (item.pinned) R.drawable.ic_clip_pin_filled else R.drawable.ic_clip_pin_outline
+                    ),
                     contentDescription = if (item.pinned) "Desafixar" else "Fixar",
                     tint = if (item.pinned) palette.accent else palette.textSecondary,
                     modifier = Modifier.size(15.dp)
@@ -594,7 +632,7 @@ private fun ClipItemCard(
                 Icon(
                     imageVector = Icons.Filled.Delete,
                     contentDescription = "Excluir",
-                    tint = Color(0xFFFF6B6B),
+                    tint = Color(0xFFFF4D4D),
                     modifier = Modifier.size(15.dp)
                 )
             }
@@ -807,7 +845,7 @@ private fun AboutView(
                 Text("Baixando atualizacao: ${status.progress}%", color = palette.accent, fontSize = 11.sp)
             }
             is UpdateStatus.Error -> {
-                Text(status.message, color = Color(0xFFFF6B6B), fontSize = 11.sp)
+                Text(status.message, color = Color(0xFFFF4D4D), fontSize = 11.sp)
             }
             is UpdateStatus.Available -> {
                 Text(
@@ -847,24 +885,13 @@ private fun AboutView(
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            text = "v1.0.1 - Correcao de build",
+            text = "v1.0.0 - Versao 1.0.0",
             color = palette.accent,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            text = "- Escape explicito de quebras de linha em strings Kotlin.\n- Eliminado conflito de escopo de layoutParams no servico flutuante.\n- Configurado repositorio amsi72/ClipFlutuante para atualizacoes.",
-            color = palette.textSecondary,
-            fontSize = 11.sp
-        )
-        Text(
-            text = "v1.0 - Versao inicial",
-            color = palette.accent,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-        Text(
-            text = "- Acionamento rapido pelo Quick Settings Tile.\n- Janela flutuante arrastavel, redimensionavel, com opacidade e temas.\n- Captura, copia com um toque, pin de fixacao, edicao, inclusao manual e exclusao de itens.\n- Persistencia local e verificacao interna de atualizacoes na tela Sobre.",
+            text = "- Acionamento rapido pelo Quick Settings Tile.\\n- Janela flutuante arrastavel, redimensionavel, minimizavel, com barra superior de opacidade direta e temas.\\n- Monitoramento ativo da area de transferencia com captura, copia com um toque, pin de fixacao, edicao, inclusao manual e exclusao.\\n- Icone adaptativo com prancheta e aneis orbitais, vetores enxutos, R8/ABI otimizados e atualizacao interna na tela Sobre.",
             color = palette.textSecondary,
             fontSize = 11.sp
         )

@@ -23,6 +23,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -52,14 +53,27 @@ class FloatingClipboardService : Service() {
 
     private var windowOpacity by mutableFloatStateOf(0.94f)
     private var windowThemeId by mutableIntStateOf(0)
+    private var isMinimized by mutableStateOf(false)
+    private var savedExpandedWidth = 0
+    private var savedExpandedHeight = 0
     private var isInternalCopy = false
+    private var lastObservedClipText = ""
 
     private val clipChangedListener = ClipboardManager.OnPrimaryClipChangedListener {
         if (isInternalCopy) {
             isInternalCopy = false
             return@OnPrimaryClipChangedListener
         }
-        readCurrentClipboard()
+        readCurrentClipboard(forceCapture = true)
+    }
+
+    private val monitorRunnable = object : Runnable {
+        override fun run() {
+            if (isRunning) {
+                readCurrentClipboard(forceCapture = false)
+                mainHandler.postDelayed(this, MONITOR_INTERVAL_MS)
+            }
+        }
     }
 
     override fun onCreate() {
@@ -86,11 +100,15 @@ class FloatingClipboardService : Service() {
             showOverlay()
             clipboardManager.addPrimaryClipChangedListener(clipChangedListener)
             captureWithTemporaryFocus()
+            mainHandler.postDelayed(monitorRunnable, MONITOR_INTERVAL_MS)
+        } else if (isMinimized) {
+            toggleMinimize(false)
         }
         return START_STICKY
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(monitorRunnable)
         clipboardManager.removePrimaryClipChangedListener(clipChangedListener)
         removeOverlay()
         isRunning = false
@@ -113,9 +131,12 @@ class FloatingClipboardService : Service() {
         val maxWidth = (metrics.widthPixels * 0.96f).roundToInt()
         val maxHeight = (metrics.heightPixels * 0.85f).roundToInt()
 
+        savedExpandedWidth = saved.widthPx.coerceIn(minWidth, maxWidth)
+        savedExpandedHeight = saved.heightPx.coerceIn(minHeight, maxHeight)
+
         val params = WindowManager.LayoutParams(
-            saved.widthPx.coerceIn(minWidth, maxWidth),
-            saved.heightPx.coerceIn(minHeight, maxHeight),
+            savedExpandedWidth,
+            savedExpandedHeight,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
@@ -141,6 +162,7 @@ class FloatingClipboardService : Service() {
                     items = clipItems,
                     opacity = windowOpacity,
                     themeId = windowThemeId,
+                    isMinimized = isMinimized,
                     onOpacityChange = { newOpacity ->
                         windowOpacity = newOpacity
                         repository.saveOpacity(newOpacity)
@@ -156,14 +178,18 @@ class FloatingClipboardService : Service() {
                         updateOverlayLayout()
                     },
                     onResizeWindow = { dx, dy ->
+                        if (isMinimized) return@FloatingClipboardContent
                         val p = windowLayoutParams ?: return@FloatingClipboardContent
                         p.width = (p.width + dx.roundToInt()).coerceIn(minWidth, maxWidth)
                         p.height = (p.height + dy.roundToInt()).coerceIn(minHeight, maxHeight)
+                        savedExpandedWidth = p.width
+                        savedExpandedHeight = p.height
                         repository.saveWindowSize(p.width, p.height)
                         updateOverlayLayout()
                     },
                     onCopyItem = { item ->
                         isInternalCopy = true
+                        lastObservedClipText = item.text
                         val clip = ClipData.newPlainText("ClipFlutuante", item.text)
                         clipboardManager.setPrimaryClip(clip)
                     },
@@ -174,6 +200,7 @@ class FloatingClipboardService : Service() {
                     onDeleteItem = { id -> repository.deleteItem(id) },
                     onClearUnpinned = { repository.clearUnpinned() },
                     onSetFocusable = { focusable -> setOverlayFocusable(focusable) },
+                    onToggleMinimize = { toggleMinimize(!isMinimized) },
                     onClose = { stopSelf() }
                 )
             }
@@ -182,6 +209,30 @@ class FloatingClipboardService : Service() {
         overlayView = composeView
         windowManager.addView(composeView, params)
         owner.onResume()
+    }
+
+    private fun toggleMinimize(minimize: Boolean) {
+        val p = windowLayoutParams ?: return
+        val metrics = resources.displayMetrics
+        if (minimize && !isMinimized) {
+            savedExpandedWidth = p.width
+            savedExpandedHeight = p.height
+            isMinimized = true
+            setOverlayFocusable(false)
+            p.width = (52 * metrics.density).roundToInt()
+            p.height = (52 * metrics.density).roundToInt()
+            p.x = p.x.coerceIn(0, (metrics.widthPixels - p.width).coerceAtLeast(0))
+            p.y = p.y.coerceIn(0, (metrics.heightPixels - p.height).coerceAtLeast(0))
+            updateOverlayLayout()
+        } else if (!minimize && isMinimized) {
+            isMinimized = false
+            p.width = savedExpandedWidth
+            p.height = savedExpandedHeight
+            p.x = p.x.coerceIn(0, (metrics.widthPixels - p.width).coerceAtLeast(0))
+            p.y = p.y.coerceIn(0, (metrics.heightPixels - p.height).coerceAtLeast(0))
+            updateOverlayLayout()
+            captureWithTemporaryFocus()
+        }
     }
 
     private fun setOverlayFocusable(focusable: Boolean) {
@@ -198,21 +249,26 @@ class FloatingClipboardService : Service() {
     }
 
     private fun captureWithTemporaryFocus() {
+        if (isMinimized) return
         setOverlayFocusable(true)
         overlayView?.requestFocus()
         mainHandler.postDelayed({
-            readCurrentClipboard()
+            readCurrentClipboard(forceCapture = true)
             setOverlayFocusable(false)
         }, 120L)
     }
 
-    private fun readCurrentClipboard() {
-        val clip = clipboardManager.primaryClip ?: return
-        if (clip.itemCount > 0) {
-            val text = clip.getItemAt(0).coerceToText(this)?.toString().orEmpty()
-            if (text.isNotBlank()) {
-                repository.addItem(text)
+    private fun readCurrentClipboard(forceCapture: Boolean) {
+        try {
+            val clip = clipboardManager.primaryClip ?: return
+            if (clip.itemCount > 0) {
+                val text = clip.getItemAt(0).coerceToText(this)?.toString()?.trim().orEmpty()
+                if (text.isNotBlank() && (forceCapture || text != lastObservedClipText)) {
+                    lastObservedClipText = text
+                    repository.addItem(text)
+                }
             }
+        } catch (_: Exception) {
         }
     }
 
@@ -268,6 +324,7 @@ class FloatingClipboardService : Service() {
     companion object {
         private const val CHANNEL_ID = "clip_flutuante_channel"
         private const val NOTIFICATION_ID = 1001
+        private const val MONITOR_INTERVAL_MS = 1200L
         const val ACTION_STOP = "com.cl0udly.clipflutuante.ACTION_STOP"
 
         @Volatile
