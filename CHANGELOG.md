@@ -1,14 +1,10 @@
 # Historico de Versoes - ClipFlutuante
 
-## v1.0.1 - 2026-12-14
-- Escape explicito de quebras de linha (`\n`) em strings Kotlin de `ClipboardUi.kt`.
-- Eliminado conflito de escopo de `layoutParams` em `FloatingClipboardService.kt`.
-- Configurado repositorio `amsi72/ClipFlutuante` para verificacao de atualizacoes internas.
-
-## v1.0 - 2026-12-14
-- Versao inicial do aplicativo Android ClipFlutuante em Kotlin e Jetpack Compose.
-- Adicionado acionamento rapido pelo bloco Quick Settings Tile (`ClipboardTileService`) com suporte a Android 14+ (API 34+).
-- Adicionada janela flutuante arrastavel, redimensionavel, com ajuste de opacidade (35% a 100%) e 4 paletas de cores.
-- Adicionado gerenciador de area de transferencia com captura, copia com um toque, pin de fixacao no topo, edicao, inclusao manual, exclusao individual e limpeza de itens nao fixados.
-- Adicionada persistencia local dos itens, estado de fixacao, tamanho, opacidade e tema.
-- Adicionada verificacao e instalacao interna de atualizacoes na tela Sobre com historico sincronizado.
+## v1.0.0 - 2026-12-14
+- Versao 1.0.0 definitiva do aplicativo Android ClipFlutuante em Kotlin e Jetpack Compose.
+- Icone adaptativo do app com prancheta envolvida por aneis inclinados estilo Saturno (`ic_launcher` e `ic_launcher_round`).
+- Barra superior padronizada com menu (`Cores`, `Sobre`), controle deslizante direto de opacidade, minimizar (`-`) e fechar (`X`) em vermelho.
+- Monitoramento ativo e automatico da area de transferencia para captura de textos copiados, alem de captura manual e inclusao de novos itens.
+- Gerenciador completo com copia com um toque, pin de fixacao no topo, edicao, exclusao individual e limpeza de itens nao fixados.
+- Otimizacao de tamanho do APK: remocao de `material-icons-extended` com icones vetoriais XML leves, `isMinifyEnabled = true`, `isShrinkResources = true` no `release` e filtro ABI (`arm64-v8a`, `armeabi-v7a`).
+- Persistencia local e verificacao/instalacao interna de atualizacoes na tela Sobre com historico sincronizado.
