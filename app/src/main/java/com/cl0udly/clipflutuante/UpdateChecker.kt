@@ -25,7 +25,7 @@ sealed class UpdateStatus {
 
 object UpdateChecker {
 
-    private const val LATEST_RELEASE_API = "https://api.github.com/repos/cl0udly/ClipFlutuante/releases/latest"
+    private const val LATEST_RELEASE_API = "https://api.github.com/repos/amsi72/ClipFlutuante/releases/latest"
 
     suspend fun checkForUpdate(currentVersion: String): UpdateStatus = withContext(Dispatchers.IO) {
         try {

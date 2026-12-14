@@ -471,8 +471,7 @@ private fun ClipListView(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "Nenhum item salvo.
-Copie um texto ou toque em + para adicionar.",
+                    text = "Nenhum item salvo.\nCopie um texto ou toque em + para adicionar.",
                     color = palette.textSecondary,
                     fontSize = 12.sp
                 )
@@ -848,16 +847,24 @@ private fun AboutView(
             fontWeight = FontWeight.SemiBold
         )
         Text(
+            text = "v1.0.1 - Correcao de build",
+            color = palette.accent,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = "- Escape explicito de quebras de linha em strings Kotlin.\n- Eliminado conflito de escopo de layoutParams no servico flutuante.\n- Configurado repositorio amsi72/ClipFlutuante para atualizacoes.",
+            color = palette.textSecondary,
+            fontSize = 11.sp
+        )
+        Text(
             text = "v1.0 - Versao inicial",
             color = palette.accent,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            text = "- Acionamento rapido pelo Quick Settings Tile.
-- Janela flutuante arrastavel, redimensionavel, com opacidade e temas.
-- Captura, copia com um toque, pin de fixacao, edicao, inclusao manual e exclusao de itens.
-- Persistencia local e verificacao interna de atualizacoes na tela Sobre.",
+            text = "- Acionamento rapido pelo Quick Settings Tile.\n- Janela flutuante arrastavel, redimensionavel, com opacidade e temas.\n- Captura, copia com um toque, pin de fixacao, edicao, inclusao manual e exclusao de itens.\n- Persistencia local e verificacao interna de atualizacoes na tela Sobre.",
             color = palette.textSecondary,
             fontSize = 11.sp
         )

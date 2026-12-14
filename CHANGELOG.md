@@ -1,5 +1,10 @@
 # Historico de Versoes - ClipFlutuante
 
+## v1.0.1 - 2026-12-14
+- Escape explicito de quebras de linha (`\n`) em strings Kotlin de `ClipboardUi.kt`.
+- Eliminado conflito de escopo de `layoutParams` em `FloatingClipboardService.kt`.
+- Configurado repositorio `amsi72/ClipFlutuante` para verificacao de atualizacoes internas.
+
 ## v1.0 - 2026-12-14
 - Versao inicial do aplicativo Android ClipFlutuante em Kotlin e Jetpack Compose.
 - Adicionado acionamento rapido pelo bloco Quick Settings Tile (`ClipboardTileService`) com suporte a Android 14+ (API 34+).

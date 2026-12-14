@@ -46,7 +46,7 @@ class FloatingClipboardService : Service() {
     private lateinit var clipboardManager: ClipboardManager
     private lateinit var repository: ClipboardRepository
     private var overlayView: ComposeView? = null
-    private var layoutParams: WindowManager.LayoutParams? = null
+    private var windowLayoutParams: WindowManager.LayoutParams? = null
     private var lifecycleOwner: OverlayLifecycleOwner? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -125,7 +125,7 @@ class FloatingClipboardService : Service() {
             y = (metrics.heightPixels * 0.16f).roundToInt()
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         }
-        layoutParams = params
+        windowLayoutParams = params
 
         val owner = OverlayLifecycleOwner().apply { onCreate() }
         lifecycleOwner = owner
@@ -150,13 +150,13 @@ class FloatingClipboardService : Service() {
                         repository.saveTheme(newTheme)
                     },
                     onDragWindow = { dx, dy ->
-                        val p = layoutParams ?: return@FloatingClipboardContent
+                        val p = windowLayoutParams ?: return@FloatingClipboardContent
                         p.x = (p.x + dx.roundToInt()).coerceIn(0, (metrics.widthPixels - p.width).coerceAtLeast(0))
                         p.y = (p.y + dy.roundToInt()).coerceIn(0, (metrics.heightPixels - p.height).coerceAtLeast(0))
                         updateOverlayLayout()
                     },
                     onResizeWindow = { dx, dy ->
-                        val p = layoutParams ?: return@FloatingClipboardContent
+                        val p = windowLayoutParams ?: return@FloatingClipboardContent
                         p.width = (p.width + dx.roundToInt()).coerceIn(minWidth, maxWidth)
                         p.height = (p.height + dy.roundToInt()).coerceIn(minHeight, maxHeight)
                         repository.saveWindowSize(p.width, p.height)
@@ -185,7 +185,7 @@ class FloatingClipboardService : Service() {
     }
 
     private fun setOverlayFocusable(focusable: Boolean) {
-        val params = layoutParams ?: return
+        val params = windowLayoutParams ?: return
         val newFlags = if (focusable) {
             params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
         } else {
@@ -218,7 +218,7 @@ class FloatingClipboardService : Service() {
 
     private fun updateOverlayLayout() {
         val view = overlayView ?: return
-        val params = layoutParams ?: return
+        val params = windowLayoutParams ?: return
         if (view.isAttachedToWindow) {
             windowManager.updateViewLayout(view, params)
         }
